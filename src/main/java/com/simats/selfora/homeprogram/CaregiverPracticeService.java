@@ -128,16 +128,18 @@ public class CaregiverPracticeService {
             }
         }
 
-        // Notify therapist
-        if (program.getTherapist() != null) {
-            notificationService.sendNotification(
-                    program.getTherapist(),
-                    "New Home Practice Submission Received",
-                    caregiver.getFirstName() + " submitted home practice for " + child.getFirstName() + " " + child.getLastName(),
-                    "PRACTICE_SUBMITTED",
-                    saved.getId()
-            );
-        }
+        // Notify assigned therapist(s) via programme + therapist_children
+        String childDisplay = (child.getFirstName() != null ? child.getFirstName() : "") +
+                (child.getLastName() != null && !child.getLastName().isBlank() ? " " + child.getLastName() : "");
+        notificationService.notifyTherapistsForChild(
+                child.getId(),
+                program.getTherapist(),
+                "New Home Practice Submission Received",
+                NotificationService.formatUserDisplayName(caregiver, "Caregiver") +
+                        " submitted " + activity.getTitle() + " practice for " + childDisplay.trim() + ".",
+                "PRACTICE_SUBMITTED",
+                saved.getId()
+        );
 
         return mapToResponse(saved);
     }
@@ -160,12 +162,23 @@ public class CaregiverPracticeService {
 
         CaregiverPracticeSession saved = practiceSessionRepository.save(session);
 
-        // Notify caregiver
+        // Notify caregiver who submitted + any linked caregivers via caregiver_children
+        String therapistLabel = NotificationService.formatTherapistDisplayName(therapist);
+        String childFirst = session.getChild() != null && session.getChild().getFirstName() != null
+                ? session.getChild().getFirstName() : "your child";
         if (session.getCaregiver() != null) {
             notificationService.sendNotification(
                     session.getCaregiver(),
                     "Therapist Feedback Available",
-                    "Dr. " + therapist.getLastName() + " reviewed " + session.getChild().getFirstName() + "'s home practice.",
+                    therapistLabel + " reviewed " + childFirst + "'s home practice.",
+                    "FEEDBACK_AVAILABLE",
+                    saved.getId()
+            );
+        } else if (session.getChild() != null) {
+            notificationService.notifyCaregiversForChild(
+                    session.getChild().getId(),
+                    "Therapist Feedback Available",
+                    therapistLabel + " reviewed " + childFirst + "'s home practice.",
                     "FEEDBACK_AVAILABLE",
                     saved.getId()
             );

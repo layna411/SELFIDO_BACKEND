@@ -2,6 +2,7 @@ package com.simats.selfora.admin;
 
 import com.simats.selfora.dto.AdminDtos;
 import com.simats.selfora.entity.*;
+import com.simats.selfora.homeprogram.NotificationService;
 import com.simats.selfora.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +45,9 @@ public class AdminService {
 
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private NotificationService notificationService;
 
     public AdminDtos.DashboardStats getDashboardStats() {
         Role therapistRole = roleRepository.findByName("ROLE_THERAPIST").orElse(null);
@@ -568,6 +572,21 @@ public class AdminService {
         );
 
         logAudit(actorId, "ROLE_SUPER_ADMIN", "REASSIGN_THERAPIST", "CHILD:" + childId, summary);
+
+        notificationService.sendNotification(
+                newTherapist,
+                "New Child Assigned to Caseload",
+                "Administrator assigned " + child.getFirstName() + " " + child.getLastName() + " to your clinical caseload.",
+                "SYSTEM",
+                childId
+        );
+        notificationService.notifyCaregiversForChild(
+                childId,
+                "Therapist Assignment Updated",
+                NotificationService.formatTherapistDisplayName(newTherapist) + " is now assigned to " + child.getFirstName() + "'s care team.",
+                "PROGRAMME_UPDATED",
+                childId
+        );
 
         return getChildDetailProfileForAdmin(childId);
     }

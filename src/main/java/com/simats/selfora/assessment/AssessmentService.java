@@ -3,6 +3,7 @@ package com.simats.selfora.assessment;
 import com.simats.selfora.dto.AssessmentDtos;
 import com.simats.selfora.entity.*;
 import com.simats.selfora.exception.ResourceNotFoundException;
+import com.simats.selfora.homeprogram.NotificationService;
 import com.simats.selfora.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,6 +39,9 @@ public class AssessmentService {
 
     @Autowired
     private com.simats.selfora.child.ChildService childService;
+
+    @Autowired
+    private NotificationService notificationService;
 
     @Transactional
     public AssessmentDtos.AssessmentResponse createAssessment(AssessmentDtos.CreateAssessmentRequest request) {
@@ -107,6 +111,15 @@ public class AssessmentService {
         }).collect(Collectors.toList());
 
         assessmentResultRepository.saveAll(results);
+
+        notificationService.notifyCaregiversForChild(
+                child.getId(),
+                "Clinical Assessment Completed",
+                NotificationService.formatTherapistDisplayName(therapist) + " completed an ADL assessment in " +
+                        activity.getTitle() + " for " + (child.getFirstName() != null ? child.getFirstName() : "your child") + ".",
+                "ASSESSMENT_COMPLETED",
+                savedAssessment.getId()
+        );
 
         return mapToResponse(savedAssessment, results);
     }

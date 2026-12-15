@@ -4,6 +4,7 @@ import com.simats.selfora.child.ChildService;
 import com.simats.selfora.dto.PromptFadingDtos;
 import com.simats.selfora.entity.*;
 import com.simats.selfora.exception.ResourceNotFoundException;
+import com.simats.selfora.homeprogram.NotificationService;
 import com.simats.selfora.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -39,6 +40,9 @@ public class PromptFadingService {
 
     @Autowired
     private ChildService childService;
+
+    @Autowired
+    private NotificationService notificationService;
 
     public PromptFadingDtos.PromptFadingPlanResponse createPromptFadingPlan(PromptFadingDtos.CreatePromptFadingPlanRequest request) {
         childService.validateChildAccessForCurrentUser(request.getChildId());
@@ -76,6 +80,16 @@ public class PromptFadingService {
                 .build();
 
         PromptFadingPlan saved = promptFadingPlanRepository.save(plan);
+
+        notificationService.notifyCaregiversForChild(
+                child.getId(),
+                "Prompt Fading Plan Created",
+                NotificationService.formatTherapistDisplayName(therapist) + " created a prompt fading update for " +
+                        activity.getTitle() + " (Step " + step.getStepNumber() + " -> " + targetPrompt.getLevelName() + ").",
+                "PROMPT_FADING_UPDATED",
+                saved.getId()
+        );
+
         return mapToPlanResponse(saved);
     }
 
@@ -109,6 +123,16 @@ public class PromptFadingService {
 
         promptFadingHistoryRepository.save(history);
 
+        notificationService.notifyCaregiversForChild(
+                plan.getChild().getId(),
+                "Prompt Level Faded / Approved",
+                NotificationService.formatTherapistDisplayName(therapist) + " updated prompt level for " +
+                        plan.getActivity().getTitle() + " (Step " + plan.getStep().getStepNumber() + ": " +
+                        plan.getTargetPromptLevel().getLevelName() + ").",
+                "PROMPT_FADING_UPDATED",
+                saved.getId()
+        );
+
         return mapToPlanResponse(saved);
     }
 
@@ -118,8 +142,18 @@ public class PromptFadingService {
 
         childService.validateChildAccessForCurrentUser(plan.getChild().getId());
 
-        plan.setStatus(status.toUpperCase());
+        String normalizedStatus = status != null ? status.toUpperCase() : "UNDER_REVIEW";
+        plan.setStatus(normalizedStatus);
         PromptFadingPlan saved = promptFadingPlanRepository.save(plan);
+
+        notificationService.notifyCaregiversForChild(
+                plan.getChild().getId(),
+                "Prompt Fading Plan Updated",
+                plan.getActivity().getTitle() + " prompt fading plan status changed to " + normalizedStatus + ".",
+                "PROMPT_FADING_UPDATED",
+                saved.getId()
+        );
+
         return mapToPlanResponse(saved);
     }
 

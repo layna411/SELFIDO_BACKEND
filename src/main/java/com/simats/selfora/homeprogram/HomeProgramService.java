@@ -106,16 +106,15 @@ public class HomeProgramService {
 
         HomeProgram saved = homeProgramRepository.save(program);
 
-        // Notify caregiver
-        if (child.getCaregiver() != null) {
-            notificationService.sendNotification(
-                    child.getCaregiver(),
-                    "New Home Programme Assigned",
-                    "Dr. " + therapist.getLastName() + " assigned a new home programme: " + programTitle,
-                    "PROGRAMME_ASSIGNED",
-                    saved.getId()
-            );
-        }
+        // Notify linked caregivers via caregiver_children
+        String childFirst = child.getFirstName() != null ? child.getFirstName() : "your child";
+        notificationService.notifyCaregiversForChild(
+                child.getId(),
+                "New Home Programme Assigned",
+                NotificationService.formatTherapistDisplayName(therapist) + " assigned \"" + programTitle + "\" for " + childFirst + ".",
+                "PROGRAMME_ASSIGNED",
+                saved.getId()
+        );
 
         return mapToResponse(saved);
     }
@@ -126,12 +125,28 @@ public class HomeProgramService {
 
         childService.validateChildAccessForCurrentUser(program.getChild().getId());
 
-        program.setStatus(status.toUpperCase());
-        if ("COMPLETED".equalsIgnoreCase(status) || "CANCELLED".equalsIgnoreCase(status) || "PAUSED".equalsIgnoreCase(status)) {
-            program.setIsActive(!"COMPLETED".equalsIgnoreCase(status) && !"CANCELLED".equalsIgnoreCase(status));
+        String normalizedStatus = status != null ? status.toUpperCase() : "ACTIVE";
+        program.setStatus(normalizedStatus);
+        if ("COMPLETED".equalsIgnoreCase(normalizedStatus) || "CANCELLED".equalsIgnoreCase(normalizedStatus) || "PAUSED".equalsIgnoreCase(normalizedStatus)) {
+            program.setIsActive(false);
+        } else if ("ACTIVE".equalsIgnoreCase(normalizedStatus)) {
+            program.setIsActive(true);
         }
 
         HomeProgram saved = homeProgramRepository.save(program);
+
+        if (saved.getChild() != null) {
+            String programTitle = saved.getTitle() != null ? saved.getTitle()
+                    : (saved.getActivity() != null ? saved.getActivity().getTitle() : "Home Programme");
+            notificationService.notifyCaregiversForChild(
+                    saved.getChild().getId(),
+                    "Home Programme Updated",
+                    "\"" + programTitle + "\" status was updated to " + normalizedStatus + ".",
+                    "PROGRAMME_UPDATED",
+                    saved.getId()
+            );
+        }
+
         return mapToResponse(saved);
     }
 

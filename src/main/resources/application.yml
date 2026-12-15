@@ -11,7 +11,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
         format_sql: true
@@ -24,17 +24,17 @@ spring:
     locations: classpath:db/migration
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
   servlet:
     context-path: /
 
 jwt:
-  secret: 9a6f8b1c4e7d2a5f8b1c4e7d2a5f8b1c4e7d2a5f8b1c4e7d2a5f8b1c4e7d2a5f
-  expiration: 86400000 # 24 hours
+  secret: ${JWT_SECRET:9a6f8b1c4e7d2a5f8b1c4e7d2a5f8b1c4e7d2a5f8b1c4e7d2a5f8b1c4e7d2a5f}
+  expiration: ${JWT_EXPIRATION:86400000} # 24 hours
 
 logging:
   level:
-    org.springframework.security: DEBUG
-    com.simats.selfora: DEBUG
+    org.springframework.security: ${SECURITY_LOG_LEVEL:INFO}
+    com.simats.selfora: ${APP_LOG_LEVEL:INFO}
 
 
